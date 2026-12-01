@@ -40,7 +40,9 @@ give.
    fix for it, holding its own evidence rather than re-deriving it. Follow-up
    questions (step 6) carry a soft cap of ~3 rounds; sign-off rounds (step 8)
    do not, because they end on the user's approval gate rather than on a
-   convention. One reviewer, one session, no fan-out. Sol at high effort on a
+   convention. The one exception is step 9's fresh pass: a second session, at
+   most once per run, when the fixes outgrow what their own requester should
+   judge alone. No other fan-out. Sol at high effort on a
    real diff is the dominant cost of the run and bills straight to the Codex
    plan through the CLI's own credentials — that is the reason for the cap. The
    cap bounds *orchestrator* rounds, not the reviewer's own fan-out. Keep the
@@ -216,7 +218,7 @@ source of truth.
 
 Without cmux, fall back to one background Bash task (`run_in_background`, never
 bare `&`) running the same command. That fallback runs the whole procedure, not
-just this step: there is no `$REV`, so steps 6 and 8 issue their `codex exec`
+just this step: there is no `$REV`, so steps 6, 8, and 9 issue their `codex exec`
 invocations as further background Bash tasks from `$WT`, and the liveness check
 in step 5 is `raw.jsonl` growth rather than a pane read.
 
@@ -288,21 +290,30 @@ of asking again.
    that crossed the bugs-only boundary (design/style opinions). A finding whose
    trigger the reviewer *executed* deserves more weight than an asserted one —
    the transcript in `raw.jsonl` shows which is which.
-2. Present the triage report and wait for approval before touching anything:
-   - Accepted, numbered: `N. [severity] file:lines — what breaks → intended fix (one line)`
-   - Rejected, collapsed: one line each with the reason.
+2. For each accepted finding with siblings, search the code for the same
+   shape yourself; the reviewer's list is a lower bound. The fix covers every
+   defective sibling.
+3. Present the triage report and wait for approval before touching anything:
+   - Accepted, numbered: `N. [severity] file:lines — what breaks → intended fix (one line)`,
+     followed by the sibling sites the fix covers.
+   - Rejected: `F<n> <title>: <claim>. Rejected: <reason>.`, where the claim is
+     a full sentence stating what the reviewer says breaks and under what
+     trigger. A partly accepted finding gets an accepted entry and a rejection
+     entry, and the rejection names the part it rejects. A reader who never saw
+     the review must be able to tell which claim was rejected.
    - Note the verdict line, anything from `## Solid` worth relaying, and a
      missing PR body/problem source if step 2 found none.
-3. Apply approved fixes **in the primary checkout** — never inside the review
+4. Apply approved fixes **in the primary checkout** — never inside the review
    worktree. Leave the changes uncommitted for the user to review and commit,
    then go to step 8: fixes are not the end of the run, sign-off is.
 
 ### 8. Sign-off — mandatory, same session, loops until clean
 
 A run ends with the reviewer's verdict on the fixes, not with the fixes. This
-step is not an offer. Once approved fixes are in the primary checkout, resume
-the review session, show it the fix diff, and take a per-finding verdict —
-then repeat until every accepted finding reads `addressed`.
+step is not an offer. Once approved fixes are in the primary checkout, check
+them out in the review worktree, resume the review session, show it the fix
+diff, and take a per-finding verdict plus a review of the fix diff as new code.
+Repeat until every accepted finding reads `addressed`.
 
 Capture the *complete* fix: plain `git diff` omits staged and untracked
 changes, so a fix that adds a file would re-verify as "not addressed". Diff
@@ -326,12 +337,33 @@ TMP_INDEX=$(mktemp)
 trap 'rm -f "$TMP_INDEX"' EXIT
 cp "$(git rev-parse --git-dir)/index" "$TMP_INDEX"
 GIT_INDEX_FILE="$TMP_INDEX" git add -A
-GIT_INDEX_FILE="$TMP_INDEX" git diff --cached HEAD > "$WT/.review/fixes-$R.patch"
-# Write tool → $WT/.review/verdict-prompt-$R.txt
-#   "Fixes were applied for your accepted findings — see .review/fixes-<R>.patch.
-#    For each finding F<n>: addressed / not addressed / new concern, one line each.
-#    Read the files at their current state; do not judge from the patch alone."
+SNAPSHOT=$(GIT_INDEX_FILE="$TMP_INDEX" git write-tree)
+git diff --binary HEAD "$SNAPSHOT" > "$WT/.review/fixes-$R.patch"
+# The reviewer judges files, so its worktree must hold the fixes. Untracked
+# .review/ and the runtime links survive; HEAD stays at the reviewed commit.
+git -C "$WT" read-tree --reset -u "$SNAPSHOT"
+# Step 9's trigger: lines added plus deleted, binary files excluded.
+git diff --numstat HEAD "$SNAPSHOT" | awk '$1 != "-" {n += $1 + $2} END {print "changed_lines=" n+0}'
+# Write tool → $WT/.review/verdict-prompt-$R.txt, from the template below
 cmux send --surface "$REV" "codex exec resume $SID --model gpt-6.1-sol -c model_reasoning_effort=\"high\" -c sandbox_mode=\"workspace-write\" -c approval_policy=\"never\" -o .review/out/verdict-$R.md - < .review/verdict-prompt-$R.txt 2>> .review/out/err.log; echo \$? > .review/out/rc-verdict-$R\n"
+```
+
+The verdict prompt, with `<R>` replaced and the accepted findings appended:
+
+```text
+The checkout now contains the complete current fix snapshot. Your original review HEAD is unchanged; the index and files hold the fixes.
+
+1. Verify each accepted finding below against the current files and its affected interactions. When the finding is one instance of a pattern (the same missing lock, bound, validation, or cleanup at other sites), search the checkout for every other site with that shape and say whether each is fixed.
+2. Read every hunk of .review/fixes-<R>.patch as new code under the evidence standard of your review. Matching the fix direction you proposed earns a hunk no credit. Report each defect a hunk introduces, or leaves in a line it touches, as a new concern.
+
+Answer in exactly this shape:
+F<n>: addressed | not addressed: <one line of evidence>. Siblings: <path:line fixed | path:line not fixed, ...> or none
+New concern: <path:lines>: <what breaks>; trigger: <input or sequence>; impact: <impact>
+Write `New concerns: none` when the patch has none.
+
+Accepted findings:
+
+<one line per accepted finding: its ID and description>
 ```
 
 Fixes stay uncommitted and HEAD never moves, so each round's patch is
@@ -343,22 +375,52 @@ Wait on `rc-verdict-$R` with the step-5 waiter before reading
 `"$WT/.review/out/verdict-$R.md"` — the file does not exist until the round
 ends. Then relay every verdict line and act on it:
 
-- **All `addressed`** — signed off. Say so, then go to cleanup.
-- **Any `not addressed`** — the loop continues. Treat the reviewer's reason as
-  a finding: judge it in triage, put the repairs you accept to the user for
+- **All `addressed`, every sibling fixed, and `New concerns: none`**: signed
+  off. Go to step 9 if that round printed `changed_lines` above 100 and no
+  fresh pass has run; otherwise say so and go to cleanup.
+- **Any `not addressed` or unfixed sibling**: the loop continues. Treat the
+  reviewer's reason as a finding: judge it in triage, put the repairs you accept to the user for
   approval exactly as in step 7, apply them in the primary checkout, then rerun
   this step with `R` incremented. Nothing is applied without that approval, so
   the *user* ends the loop, not the reviewer — when a round repeats a finding
   the previous round already argued, say so plainly in the report so the choice
   between another lap and shipping the disagreement is an informed one.
-- **`new concern`** — triage it once like any other finding. Accepted, it joins
-  the next round's fixes; rejected, give the reason and let the loop close on
-  whatever findings remain.
+- **`New concern`**: triage it once like any other finding, rejections in
+  step 7's format. Accepted, it joins the next round's fixes; rejected, let the
+  loop close on whatever findings remain.
 
 A run that reaches cleanup without a signed-off round is unfinished — report it
 that way rather than as a completed review.
 
-### 9. Cleanup
+### 9. Fresh pass on large fixes
+
+A resumed reviewer judges fixes it asked for, so a large fix patch also gets a
+reviewer that never saw the findings argued. Run this step once per run, right
+after a round signs off with `changed_lines` above 100, before any further
+edit: that round left the worktree holding the current fixes.
+
+```bash
+# Skip the step if $WT/.review/out/rc-fixpass exists: one fresh pass per run.
+R=$(ls "$WT"/.review/out/rc-verdict-* | wc -l)   # the round that signed off
+mkdir -p "$WT/.review/fixpass"
+cp "$WT/.review/fixes-$R.patch" "$WT/.review/fixpass/diff.patch"
+# Write tool → $WT/.review/fixpass/findings.txt: the accepted findings from round R
+cat ~/.claude/skills/codex-review/prompts/fix-pass.md "$WT/.review/prompt.md" > "$WT/.review/fixpass/prompt.md"
+cmux send --surface "$REV" "set -o pipefail; codex exec --json --model gpt-6.1-sol -c model_reasoning_effort=\"high\" -c sandbox_mode=\"workspace-write\" -c approval_policy=\"never\" -o .review/out/fixpass.md - < .review/fixpass/prompt.md 2>> .review/out/err.log | tee .review/out/fixpass.jsonl | jq -Rr --unbuffered 'fromjson? | if .type==\"item.completed\" then (.item.text // (\"→ \" + .item.type)) else empty end'; echo \$? > .review/out/rc-fixpass\n"
+```
+
+This is a new thread, not a resume. Wait on `rc-fixpass` with the step-5
+waiter, read `"$WT/.review/out/fixpass.md"`, and persist its thread id as in
+step 5, from `fixpass.jsonl` into `$WT/.review/out/sid-fixpass`. Triage as in
+step 7 and name these findings `fix-pass F<n>` in reports so they stay apart
+from the original IDs.
+
+No accepted findings ends the run signed off. Otherwise apply the approved
+fixes and run step 8 with the fix-pass findings, resuming `sid-fixpass` in
+place of `sid` for every later follow-up and verdict. Fix-pass sign-off closes
+the run; it never triggers a second fresh pass.
+
+### 10. Cleanup
 
 `codex exec` exits on its own — the pane holds a plain shell afterward, so no
 `/exit` ritual: `cmux close-surface --surface "$REV"`. To abort a run mid-flight,
@@ -379,14 +441,15 @@ git branch --all
 
 Everything the run wrote *as files* — `prompt.md`, `diff.patch`, `raw.jsonl`,
 `sid`, every `followup-<n>` and round-numbered `fixes` / `verdict` input and
-output, every `rc` sentinel,
+output, the `fixpass` inputs and outputs, every `rc` sentinel,
 and the reviewer's own scratch — lives under the worktree, so removing the
 worktree disposes it in one step. One thing it does not dispose: Codex's own
 transcript of the session, which it records under `~/.codex/sessions/` and
 indexes in `~/.codex/session_index.jsonl` regardless of the worktree. That
 transcript is what makes `resume` work, so it has to outlive the run. Report
-that it persists and name `codex delete --force "$SID"`; run it only when the
-user says the diff was sensitive.
+that it persists and name `codex delete --force "$SID"` (and the same for
+`sid-fixpass` when step 9 ran); run it only when the user says the diff was
+sensitive.
 
 The reflog and branch check is provisional. Principle 5's sandbox denies the
 ref-store writes that used to make it necessary, but no run has yet completed

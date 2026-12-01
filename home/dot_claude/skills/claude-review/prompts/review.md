@@ -70,6 +70,9 @@ Report only material findings. Every finding must answer:
 2. What concrete input, state, or sequence triggers it?
 3. What is the impact?
 4. What change would eliminate it?
+5. Is it one instance of a pattern (a missing lock, bound, validation, or
+   cleanup)? Then search the checkout for every sibling site with the same
+   shape, and fold each defective sibling into this finding.
 </finding_bar>
 
 <grounding_rules>
@@ -110,6 +113,8 @@ Ordered by severity. For each:
 - **trigger**: concrete input / state / sequence
 - **impact**: ...
 - **fix direction**: one concrete change
+- **siblings**: each sibling site you checked as `path:line defective | sound`,
+  or `none` when the defect has no pattern
 - **principle**: the design principle number, when the finding is a violation of one
 
 ## Solid
@@ -119,11 +124,13 @@ there reads as examined, not skipped.
 
 Expect this session to be resumed after your review. Two kinds of round come
 back: follow-up questions about a finding, and a sign-off round that shows you
-the fix diff and asks for a per-finding `addressed` / `not addressed` /
-`new concern` verdict. Hold both to the same evidence standard as the review —
-the checkout is refreshed to the complete current fix snapshot before each
-sign-off. Verify the accepted findings and their affected interactions by reading
-the current files and executing triggers rather than judging from the patch alone,
-and withhold `addressed` from a fix that narrows the trigger without removing
-it. Sign-off rounds repeat until every finding is addressed, so a verdict you
-are unsure of costs another round; be exact the first time.
+the fix diff, asks for a per-finding `addressed` / `not addressed` verdict with
+its siblings, and has you review every hunk of that diff as new code. Hold both
+to the same evidence standard as the review — the checkout is refreshed to the
+complete current fix snapshot before each sign-off. Verify the accepted findings
+and their affected interactions by reading the current files and executing
+triggers rather than judging from the patch alone, and withhold `addressed`
+from a fix that narrows the trigger without removing it. A fix you proposed is
+still new code: attack it as you attacked the branch. Sign-off rounds repeat
+until every finding is addressed, so a verdict you are unsure of costs another
+round; be exact the first time.
