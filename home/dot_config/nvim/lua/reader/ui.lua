@@ -76,15 +76,17 @@ require("snacks").setup({
 
 -- ── Project navigation ─────────────────────────────────────────────────────
 -- `nvim .` or `nvim <dir>` opens the explorer on that directory rather than
--- netrw, so a directory argument behaves like opening a project.
+-- netrw. snacks does that itself (explorer.replace_netrw, on by default), so
+-- do NOT also call Snacks.explorer() here: a second call on an open explorer
+-- toggles it closed, and its pending input callback then errors on a nil
+-- picker. All this autocmd adds is the :cd, so fzf's files/grep search the
+-- project rather than the shell's cwd.
 vim.api.nvim_create_autocmd("VimEnter", {
-  desc = "reader: open a directory argument as a project tree",
+  desc = "reader: cd into a directory argument",
   callback = function()
     local arg = vim.fn.argv(0)
     if type(arg) == "string" and arg ~= "" and vim.fn.isdirectory(arg) == 1 then
       vim.cmd.cd(arg)
-      vim.cmd.bdelete()
-      require("snacks").explorer()
     end
   end,
 })
