@@ -1,0 +1,5 @@
+# OpenWhispr Environment Variables
+DICTATION_KEY=Control+Shift+L
+ACTIVATION_MODE=tap
+FLOATING_ICON_AUTO_HIDE=true
+START_MINIMIZED=true
