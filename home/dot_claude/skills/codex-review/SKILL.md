@@ -127,7 +127,7 @@ fi
 git worktree add --detach .worktrees/codex-review HEAD
 mkdir -p .worktrees/codex-review/.review/out
 
-# WT-3: a fresh worktree has no gitignored runtime files, and the sandbox has no
+# A fresh worktree has no gitignored runtime files, and the sandbox has no
 # network to rebuild them. Link what the primary checkout already has, so the
 # prompt's "run the test suite" is available rather than an install away.
 for RUNTIME in .venv node_modules; do
@@ -149,11 +149,11 @@ cp ~/.claude/skills/codex-review/prompts/review.md \
    .worktrees/codex-review/.review/prompt.md
 ```
 
-Two deliberate departures from WT-3: the loop names `.venv` and `node_modules`
-instead of deferring to a repo's `scripts/setup-worktree.sh`, because such a
-script commonly installs rather than links and this step has to stay a pure
-symlink; and `.env*` is left behind, because a hostile reviewer has
-no business holding the secrets. What the links do and do not permit belongs to
+Two deliberate departures from CLAUDE.md's rule for fresh worktrees: the loop
+names `.venv` and `node_modules` instead of deferring to a repo's
+`scripts/setup-worktree.sh`, because such a script commonly installs rather than
+links and this step has to stay a pure symlink; and `.env*` is left behind,
+because a hostile reviewer has no business holding the secrets. What the links do and do not permit belongs to
 the reviewer, so it lives in `prompts/review.md`'s `<sandbox>` block.
 
 `rules.txt` exists because the worktree being a full checkout puts the repo's
