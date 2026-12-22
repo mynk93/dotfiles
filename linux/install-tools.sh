@@ -38,6 +38,7 @@ TOOLS=(
     "jesseduffield/lazygit|lazygit_.+_linux_x86_64.tar.gz|lazygit"
     "walles/moor|moor-v.+-linux-amd64|moor"
     "astral-sh/uv|uv-x86_64-unknown-linux-musl.tar.gz|uv"
+    "gitleaks/gitleaks|gitleaks_.+_linux_x64.tar.gz|gitleaks"
     "ducaale/xh|xh-v.+-x86_64-unknown-linux-musl.tar.gz|xh"
     "PaulJuliusMartinez/jless|jless-v.+-x86_64-unknown-linux-gnu.zip|jless"
     "jesseduffield/lazydocker|lazydocker_.+_Linux_x86_64.tar.gz|lazydocker"

@@ -18,6 +18,10 @@ fi
 typeset -U path PATH
 export PATH="$HOME/.local/bin:$PATH"
 
+# Agent commands and scripts run non-interactive: pass an unmatched glob
+# through, as bash does, instead of aborting the whole command.
+[[ -o interactive ]] || unsetopt nomatch
+
 # GPG agent integration for commit signing. Only with a terminal: without
 # one `tty` prints "not a tty", and that text would become the value.
 [[ -t 0 ]] && export GPG_TTY=$(tty)

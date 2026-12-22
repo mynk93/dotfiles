@@ -130,6 +130,18 @@ if [[ -n "$GPG_KEY" && "$DO_CONFIGS" == 1 ]]; then
     echo
 fi
 
+# ── 3b. GitHub over ssh ────────────────────────────────────
+# Agents cannot answer an https credential prompt, so github.com URLs go over
+# the ssh key from README's "GitHub over ssh" once that key works.
+if [[ "$DO_CONFIGS" == 1 ]]; then
+    gh_ssh="$(ssh -o BatchMode=yes -o ConnectTimeout=5 -T git@github.com 2>&1 || true)"
+    if [[ "$gh_ssh" == *"successfully authenticated"* ]]; then
+        git config --file "$HOME/.config/git/local" url."git@github.com:".insteadOf https://github.com/
+        echo "==> github.com https URLs now go over ssh (~/.config/git/local)"
+        echo
+    fi
+fi
+
 # ── 4. uv tools, font and yazi ─────────────────────────────
 # The macOS run_once scripts that carry over.
 if [[ "$DO_TOOLS" == 1 ]]; then
@@ -175,6 +187,7 @@ if [[ "$DO_SHELL" == 1 ]]; then
     mkdir -p ~/.config/bash
     cp "$REPO/linux/bashrc.common"  ~/.config/bash/bashrc.common
     cp "$REPO/ubuntu/bashrc.ubuntu" ~/.config/bash/bashrc.ubuntu
+    cp "$REPO/ubuntu/bashenv"       ~/.config/bash/bashenv
 
     # One line in ~/.bashrc, added once. Ubuntu's stock ~/.bashrc stays as it
     # is; ours is sourced after it and so wins where the two overlap.
@@ -182,7 +195,7 @@ if [[ "$DO_SHELL" == 1 ]]; then
     if ! grep -qxF "$hook" ~/.bashrc 2>/dev/null; then
         printf '\n# dotfiles ubuntu\n%s\n' "$hook" >> ~/.bashrc
     fi
-    echo "    ~/.config/bash/bashrc.{common,ubuntu} installed and sourced from ~/.bashrc"
+    echo "    ~/.config/bash/bashrc.{common,ubuntu} installed and sourced from ~/.bashrc, bashenv for agent shells"
 
     # Per-machine settings live outside version control.
     [[ -f ~/.config/bash/local.bash ]] || touch ~/.config/bash/local.bash

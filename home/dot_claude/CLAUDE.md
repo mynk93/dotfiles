@@ -144,10 +144,18 @@ naming and lifecycle rules. I can watch and interrupt a cmux pane; hidden
 background jobs and subagents are opaque to me. Plain `Bash` is fine for quick
 one-shot commands (<30s, no streaming).
 
+## Shell
+
+- **SH-1** On Linux the Bash tool runs bash (`CLAUDE_CODE_SHELL` in
+  settings); write plain bash. Codex and macOS run zsh, where a colon after a
+  variable starts a modifier: brace it (`"${sha}:refs/heads/x"`).
+- **SH-2** Name the directory in the command (an absolute path, `git -C
+  <repo>`, `uv --directory <dir>`) instead of a `cd` that carries to the next
+  call. Auto mode often gives no verdict on a command that starts with `cd`,
+  and a later call cannot show which directory it runs in.
+
 ## Searching code - prefer rg over grep
 
 Use the Grep tool first, `rg` on the command line when you need a pipeline or
-a flag the tool lacks, and raw `grep` only when `rg` is unavailable. My shell
-is zsh with `NOMATCH` on: an unquoted glob that matches nothing
-(`--include=*.py`) aborts the whole command. Always quote globs
-(`rg -g '*.py' "pattern" path/`).
+a flag the tool lacks, and raw `grep` only when `rg` is unavailable. Quote
+globs (`rg -g '*.py' "pattern" path/`).
