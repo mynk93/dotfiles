@@ -195,6 +195,14 @@ if [[ "$DO_SHELL" == 1 ]]; then
     if ! grep -qxF "$hook" ~/.bashrc 2>/dev/null; then
         printf '\n# dotfiles ubuntu\n%s\n' "$hook" >> ~/.bashrc
     fi
+
+    # Above the stock non-interactive return: bash reads ~/.bashrc instead of
+    # BASH_ENV when stdin is a socket and SHLVL is unset, as under T3 Code.
+    env_hook='[ -f ~/.config/bash/bashenv ] && . ~/.config/bash/bashenv'
+    if ! grep -qxF "$env_hook" ~/.bashrc; then
+        bashrc="$(cat ~/.bashrc)"
+        printf '# dotfiles bashenv\n%s\n\n%s\n' "$env_hook" "$bashrc" > ~/.bashrc
+    fi
     echo "    ~/.config/bash/bashrc.{common,ubuntu} installed and sourced from ~/.bashrc, bashenv for agent shells"
 
     # Per-machine settings live outside version control.
