@@ -18,6 +18,10 @@ fi
 typeset -U path PATH
 export PATH="$HOME/.local/bin:$PATH"
 
+# Agent commands and scripts run non-interactive: pass an unmatched glob
+# through, as bash does, instead of aborting the whole command.
+[[ -o interactive ]] || unsetopt nomatch
+
 # Docker-API clients (docker-compose, lazydocker, testcontainers) talk to
 # rootless Podman through its socket-activated API socket. Here, not in
 # .zshrc, so that non-interactive agent shells see it too.

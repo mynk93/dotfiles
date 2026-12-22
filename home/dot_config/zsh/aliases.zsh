@@ -59,7 +59,12 @@ alias phome="cd ~/dev/work"
 alias sandbox="cd ~/sandbox"
 
 # Tooling shortcuts
-alias cc="claude"
+# Claude Code blocks idle sleep only while a turn runs; -is covers the session.
+if [[ "$OSTYPE" == darwin* ]]; then
+    alias cc="caffeinate -is claude"
+else
+    alias cc="claude"
+fi
 alias lzh="lazygit"
 alias lzd="lazydocker"
 alias dbx="databricks"

@@ -1,0 +1,9 @@
+# ~/.config/bash/bashenv: sourced by every non-interactive bash whose BASH_ENV
+# names it, which Claude Code's settings.json does for its Bash tool. Those
+# shells read no ~/.bashrc, so this carries the parts of ~/.zshenv that agent
+# commands need. Exports only.
+
+# Docker-API clients reach rootless Podman through its socket.
+if [[ -z "${DOCKER_HOST:-}" && -z "${DOCKER_CONTEXT:-}" ]] && command -v podman >/dev/null 2>&1; then
+    export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-/run/user/$UID}/podman/podman.sock"
+fi

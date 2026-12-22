@@ -70,3 +70,10 @@ brew "proxytunnel"     # tunnel TCP connections through HTTPS proxies
 cask "wireshark-app"   # packet analyzer; bundles the CLI tools (tshark,
                        # dumpcap, editcap, capinfos) plus ChmodBPF, without
                        # which the capture-interface list comes up empty
+
+# Dictation
+cask "openwhispr"      # voice-to-text; Deepgram Nova-3 for speech-to-text,
+                       # Gemini Hydrogen for cleanup. API keys live in the
+                       # macOS Keychain, entered once per machine in the app
+                       # (Settings, per-provider section), so nothing here
+                       # carries secrets
