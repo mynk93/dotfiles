@@ -1,14 +1,40 @@
 {
-  "model": "claude-opus-5[1m]",
   "effortLevel": "xhigh",
   "permissions": {
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    "allow": [
+      "Bash(git push *)",
+      "Bash(git -C * push *)",
+      "Bash(claude --model * --permission-mode bypassPermissions --tools Bash Read Write Edit --strict-mcp-config --disable-slash-commands *)"
+    ],
+    "deny": [
+      "Bash(git *push *--force*)",
+      "Bash(git *push *-f *)",
+      "Bash(git *push *-f)",
+      "Bash(git *push * +*)",
+      "Bash(git *push * :*)",
+      "Bash(git *push *--delete*)",
+      "Bash(git *push * -d *)",
+      "Bash(git *push *--mirror*)"
+    ],
+    "ask": [
+      "Bash(git *push * main)",
+      "Bash(git *push * main *)",
+      "Bash(git *push *:main)",
+      "Bash(git *push *refs/heads/main)",
+      "Bash(git *push * master)",
+      "Bash(git *push * master *)",
+      "Bash(git *push *:master)",
+      "Bash(git *push *refs/heads/master)"
+    ]
   },
   "autoMemoryEnabled": false,
   "skipWorkflowUsageWarning": true,
   "skipAutoPermissionPrompt": true,
   "agentPushNotifEnabled": true,
-  "worktree": { "baseRef": "fresh" },
+  "worktree": {
+    "baseRef": "fresh"
+  },
   "tui": "fullscreen",
   "theme": "dark",
   "attribution": {
@@ -18,5 +44,15 @@
   },
   "preferredNotifChannel": "terminal_bell",
   "switchModelsOnFlag": false,
-  "autoContinueAtUsageLimit": false
+  "autoContinueAtUsageLimit": false,
+  "env": {
+    "CLAUDE_CODE_SHELL": "/bin/bash",
+    "BASH_ENV": "$HOME/.config/bash/bashenv"
+  },
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Launching the headless review session of the claude-review skill: `claude --model ... --permission-mode bypassPermissions --tools Bash Read Write Edit --strict-mcp-config --disable-slash-commands ... -p`, run from a `.worktrees/claude-review` worktree of the current repository"
+    ]
+  }
 }
