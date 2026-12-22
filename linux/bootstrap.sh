@@ -19,7 +19,7 @@
 #   --git-name NAME    git author name  -> ~/.config/git/local (never committed)
 #   --git-email EMAIL  git author email -> ~/.config/git/local (never committed)
 #   --skip-tools       don't download CLI binaries
-#   --skip-claude      don't touch ~/.claude
+#   --skip-claude      don't touch ~/.claude, ~/.codex/AGENTS.md or ~/.gemini/{GEMINI.md,config/skills.json}
 #   --skip-configs     don't touch ~/.gitconfig or ~/.config/{bat,btop,glow,git,lazygit}
 #   --skip-shell       don't touch ~/.bashrc
 #   --claude-code      also install the Claude Code CLI (login stays manual)
@@ -137,6 +137,8 @@ if [[ "$DO_CLAUDE" == 1 ]]; then
             done
     done
     echo "    skills installed, skipped:$skip_skills"
+    "$REPO/linux/bin/agent-instructions-sync" | sed 's/^/    /' ||
+        echo "    WARNING: agent-instructions-sync failed; the messages above say why"
 
     # Preserve whatever the box came with, once.
     if [[ -f ~/.claude/settings.json && ! -f ~/.claude/settings.json.bak ]]; then
