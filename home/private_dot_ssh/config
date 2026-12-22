@@ -1,3 +1,5 @@
+Include ~/.config/colima/ssh_config
+
 # Machine-local hosts (work infrastructure, internal hostnames) live in
 # ~/.ssh/config.local, which is deliberately unmanaged and uncommitted --
 # this repo is public. A missing config.local is not an error: ssh skips
