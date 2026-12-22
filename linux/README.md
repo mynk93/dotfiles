@@ -43,6 +43,7 @@ steps are idempotent, so re-running is the upgrade path.
 | `~/.local/bin/*` | GitHub Releases | eza, bat, fd, rg, fzf, zoxide, delta, glow, jq, gh, lazygit, moor, uv, xh, jless, lazydocker, databricks, yazi, ya |
 | `~/.local/bin/claude` | `claude.ai/install.sh` | `--claude-code` only |
 | `~/.claude/` | `home/dot_claude/` | CLAUDE.md, rules, skills, statusline script, `review_workflow.py` and `references/` for pr-sanity; skips `claude-review`, `codex-review`, `unslop` and `using-cmux`, see below |
+| `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.gemini/config/skills.json` | generated | CLAUDE.md plus rules, for Codex and Antigravity, and the clear-writing and unslop skills for Antigravity; re-run `linux/bin/agent-instructions-sync` after editing either |
 | `~/.claude/settings.json` | `linux/claude/settings.json` | Linux variant, see below |
 | `~/.vimrc` | `home/dot_vimrc` | verbatim |
 | `~/.config/bash/bashrc.common` | `linux/bashrc.common` | portable shell config, shared with `ubuntu/` |
