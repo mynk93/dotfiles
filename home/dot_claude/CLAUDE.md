@@ -89,6 +89,13 @@ Follow Conventional Commits 1.0.0, with these specifics:
   mid-sentence breaks. This is the opposite of GH-2. Code fences, tables, and
   embedded YAML/JSON keep their own lines.
 
+### Branch names
+
+- **GH-7** Name a branch `type/short-description`: `type` from the GH-1 list,
+  the description in lowercase kebab-case (`bugfix/scorecard-scenario-clamp`,
+  not `fix/...` or a bare `scorecard-scenario-clamp`). When a tool creates the
+  branch for you without that prefix, rename it before the first push.
+
 ### GitHub Issues
 
 - An issue tracks a problem. Describe the core problem, what is known, and the
