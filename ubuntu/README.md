@@ -62,10 +62,13 @@ scripts and agents still start it.
 Claude Code's Bash tool runs bash too: `linux/claude/settings.json` sets
 `CLAUDE_CODE_SHELL=/bin/bash`, so agents write the bash they know rather
 than trip over zsh's glob and modifier rules. Those shells are
-non-interactive and read no `.bashrc`, so the same file points `BASH_ENV` at
+non-interactive, so the same file points `BASH_ENV` at
 `~/.config/bash/bashenv`, which exports what `.zshenv` gives zsh, such as
-`DOCKER_HOST`. Codex still runs the login shell, zsh, where `.zshenv` turns
-`NOMATCH` off for non-interactive shells.
+`DOCKER_HOST`. bash ignores `BASH_ENV` and reads `.bashrc` when its stdin is a
+socket and `SHLVL` is unset, which is how T3 Code starts Claude, so the
+bootstrap also sources `bashenv` from the first lines of `.bashrc`. Codex
+still runs the login shell, zsh, where `.zshenv` turns `NOMATCH` off for
+non-interactive shells.
 
 ### zsh
 
