@@ -16,6 +16,7 @@ from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 CHUNK_BYTES = 16000
+FIX_PASS_LINES = 100
 CHECKS = {
     "internal_consistency",
     "conversational_residue",
@@ -493,7 +494,10 @@ def worker(repo, skill, tag):
     if skill == "pr-sanity":
         argv.append("--strict-mcp-config")
     else:
-        argv += ["--resume" if job.get("resume") else "--session-id", state["sid"]]
+        argv += [
+            "--resume" if job.get("resume") else "--session-id",
+            job.get("sid", state["sid"]),
+        ]
     prompt = Path(job["prompt"]).read_bytes()
     if job.get("correction"):
         prompt += b"\n\n" + Path(job["correction"]).read_bytes()
@@ -721,6 +725,11 @@ def ensure_idle(state):
             raise ReviewError("job has not completed: " + tag)
 
 
+def active_session(state):
+    fix_pass = state["jobs"].get("fixpass")
+    return fix_pass["sid"] if fix_pass else state["sid"]
+
+
 def followup(repo, skill, args):
     path, state = load_state(repo, skill)
     ensure_idle(state)
@@ -730,7 +739,12 @@ def followup(repo, skill, args):
     tag = "followup-" + str(number)
     prompt = Path(state["worktree"]) / ".review" / (tag + ".txt")
     prompt.write_bytes(Path(args.prompt).resolve().read_bytes())
-    state["jobs"][tag] = {"prompt": str(prompt), "reader": "review", "resume": True}
+    state["jobs"][tag] = {
+        "prompt": str(prompt),
+        "reader": "review",
+        "resume": True,
+        "sid": active_session(state),
+    }
     write_json(path, state)
     return dispatch(path, state, [tag], args.headless)
 
@@ -755,18 +769,8 @@ def retry(repo, skill, args):
     return dispatch(path, state, [tag], args.headless)
 
 
-def signoff(repo, skill, args):
-    path, state = load_state(repo, skill)
-    ensure_idle(state)
-    if skill != "claude-review" or "review" not in state["jobs"]:
-        raise ReviewError("signoff requires an existing Claude review session")
-    if git_text(repo, "rev-parse", "HEAD") != state["head"]:
-        raise ReviewError("HEAD moved; review committed fixes in a fresh run")
+def materialize_fixes(repo, state, patch):
     wt = Path(state["worktree"])
-    review = wt / ".review"
-    round_number = sum(tag.startswith("verdict-") for tag in state["jobs"]) + 1
-    tag = "verdict-" + str(round_number)
-    patch = review / f"fixes-{round_number}.patch"
     # Read the tree into a fresh index, so this also works before any real index exists.
     with tempfile.TemporaryDirectory(prefix="review-index-") as temporary:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(temporary) / "index"))
@@ -791,24 +795,103 @@ def signoff(repo, skill, args):
     # Git handles file/directory/symlink transitions without traversing symlink
     # ancestors in Python. .review and noncolliding scratch/runtime files survive.
     git(wt, "read-tree", "--reset", "-u", snapshot)
+    changed_lines = sum(
+        entry.get("additions", 0) + entry.get("deletions", 0)
+        for entry in changed_files(repo, state["head"], snapshot)
+    )
+    return snapshot, changed_lines
+
+
+def signoff(repo, skill, args):
+    path, state = load_state(repo, skill)
+    ensure_idle(state)
+    if skill != "claude-review" or "review" not in state["jobs"]:
+        raise ReviewError("signoff requires an existing Claude review session")
+    if git_text(repo, "rev-parse", "HEAD") != state["head"]:
+        raise ReviewError("HEAD moved; review committed fixes in a fresh run")
+    review = Path(state["worktree"]) / ".review"
+    round_number = sum(tag.startswith("verdict-") for tag in state["jobs"]) + 1
+    tag = "verdict-" + str(round_number)
+    patch = review / f"fixes-{round_number}.patch"
+    snapshot, changed_lines = materialize_fixes(repo, state, patch)
+    fresh_pass_required = (
+        changed_lines > FIX_PASS_LINES and "fixpass" not in state["jobs"]
+    )
     write_json(
         review / f"snapshot-{round_number}.json",
-        {"tree": snapshot, "patch": str(patch)},
+        {
+            "tree": snapshot,
+            "patch": str(patch),
+            "changed_lines": changed_lines,
+            "fresh_pass_required": fresh_pass_required,
+        },
     )
     findings = Path(args.findings).resolve().read_text()
     prompt = review / (tag + ".txt")
     prompt.write_text(
         "The checkout now contains the complete current fix snapshot. "
-        "Your original review HEAD is unchanged; the index and files hold the fixes.\n"
-        f"Read .review/fixes-{round_number}.patch and verify these accepted findings against "
-        "the files and their affected interactions. For each F<n>, return "
-        "addressed / not addressed / new concern, with one line of evidence. "
-        "Investigate new concerns exposed by the fixes to the same evidence "
-        f"standard as your review.\n\n{findings}\n"
+        "Your original review HEAD is unchanged; the index and files hold the fixes.\n\n"
+        "1. Verify each accepted finding below against the current files and its "
+        "affected interactions. When the finding is one instance of a pattern "
+        "(the same missing lock, bound, validation, or cleanup at other sites), "
+        "search the checkout for every other site with that shape and say whether "
+        "each is fixed.\n"
+        f"2. Read every hunk of .review/fixes-{round_number}.patch as new code "
+        "under the evidence standard of your review. Matching the fix direction "
+        "you proposed earns a hunk no credit. Report each defect a hunk "
+        "introduces, or leaves in a line it touches, as a new concern.\n\n"
+        "Answer in exactly this shape:\n"
+        "F<n>: addressed | not addressed: <one line of evidence>. "
+        "Siblings: <path:line fixed | path:line not fixed, ...> or none\n"
+        "New concern: <path:lines>: <what breaks>; trigger: <input or sequence>; "
+        "impact: <impact>\n"
+        "Write `New concerns: none` when the patch has none.\n\n"
+        f"Accepted findings:\n\n{findings}\n"
     )
-    state["jobs"][tag] = {"prompt": str(prompt), "reader": "review", "resume": True}
+    state["jobs"][tag] = {
+        "prompt": str(prompt),
+        "reader": "review",
+        "resume": True,
+        "sid": active_session(state),
+    }
     write_json(path, state)
-    return dispatch(path, state, [tag], args.headless)
+    result = dispatch(path, state, [tag], args.headless)
+    result.update(changed_lines=changed_lines, fresh_pass_required=fresh_pass_required)
+    return result
+
+
+def freshpass(repo, skill, args):
+    path, state = load_state(repo, skill)
+    ensure_idle(state)
+    if skill != "claude-review" or not any(
+        tag.startswith("verdict-") for tag in state["jobs"]
+    ):
+        raise ReviewError("freshpass follows a Claude review's sign-off rounds")
+    if "fixpass" in state["jobs"]:
+        raise ReviewError("a run gets one fresh pass; its fixes sign off with it")
+    if git_text(repo, "rev-parse", "HEAD") != state["head"]:
+        raise ReviewError("HEAD moved; review committed fixes in a fresh run")
+    directory = Path(state["worktree"]) / ".review" / "fixpass"
+    directory.mkdir(exist_ok=True)
+    patch = directory / "diff.patch"
+    snapshot, changed_lines = materialize_fixes(repo, state, patch)
+    chunks(patch, directory / "diff-parts")
+    (directory / "findings.txt").write_bytes(Path(args.findings).resolve().read_bytes())
+    prompt = directory / "prompt.md"
+    prompt.write_bytes(
+        (SKILLS / skill / "prompts/fix-pass.md").read_bytes()
+        + b"\n"
+        + (SKILLS / skill / "prompts/review.md").read_bytes()
+    )
+    state["jobs"]["fixpass"] = {
+        "prompt": str(prompt),
+        "reader": "review",
+        "sid": str(uuid.uuid4()),
+    }
+    write_json(path, state)
+    result = dispatch(path, state, ["fixpass"], args.headless)
+    result.update(tree=snapshot, changed_lines=changed_lines)
+    return result
 
 
 def read_artifact(args):
@@ -892,11 +975,12 @@ def main():
     read_parser.add_argument("--path", required=True)
     read_parser.add_argument("--offset", type=int, default=0)
     read_parser.add_argument("--limit", type=int, default=4000)
-    for action in ("followup", "retry", "signoff"):
+    for action in ("followup", "retry", "signoff", "freshpass"):
         subparser = commands.add_parser(action)
         subparser.add_argument("--headless", action="store_true")
         subparser.add_argument(
-            "--findings" if action == "signoff" else "--prompt", required=True
+            "--findings" if action in {"signoff", "freshpass"} else "--prompt",
+            required=True,
         )
         if action == "retry":
             subparser.add_argument("--reader", required=True, choices=["cold", "lint"])
@@ -919,6 +1003,7 @@ def main():
             "followup": followup,
             "retry": retry,
             "signoff": signoff,
+            "freshpass": freshpass,
             "cleanup": cleanup,
         }[args.action]
         print(

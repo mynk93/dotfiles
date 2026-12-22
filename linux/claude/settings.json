@@ -37,6 +37,11 @@
   },
   "tui": "fullscreen",
   "theme": "dark",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "preferredNotifChannel": "terminal_bell",
   "switchModelsOnFlag": false,
   "autoContinueAtUsageLimit": false,

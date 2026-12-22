@@ -727,6 +727,125 @@ class SignoffTests(GitRepositoryTest):
         self.assertEqual((wt / "link/preserve.txt").read_text(), "fixed content\n")
         self.assertEqual((outside / "preserve.txt").read_text(), "external content\n")
 
+    def test_signoff_requires_a_fresh_pass_only_above_the_changed_line_threshold(self):
+        cases = [
+            (workflow.FIX_PASS_LINES, False),
+            (workflow.FIX_PASS_LINES + 1, True),
+        ]
+        findings = self.root / "findings.txt"
+        findings.write_text("F1: Verify the reader fix.\n")
+        for added_lines, required in cases:
+            with self.subTest(added_lines=added_lines):
+                prepared = self.prepare()
+                self.cli("claude-review", "launch", "--headless")
+                (self.repo / "fix.txt").write_text("fixed\n" * added_lines)
+                result = json.loads(
+                    self.cli(
+                        "claude-review",
+                        "signoff",
+                        "--findings",
+                        str(findings),
+                        "--headless",
+                    ).stdout
+                )
+                self.assertEqual(result["changed_lines"], added_lines)
+                self.assertEqual(result["fresh_pass_required"], required)
+                review = Path(prepared["manifest"]).parent
+                self.assertEqual(
+                    json.loads((review / "snapshot-1.json").read_text())[
+                        "fresh_pass_required"
+                    ],
+                    required,
+                )
+                prompt = json.loads((review / "out/invocation.json").read_text())[
+                    "prompt"
+                ]
+                self.assertIn(".review/fixes-1.patch", prompt)
+                self.assertTrue(prompt.endswith(findings.read_text() + "\n"))
+                self.cli("claude-review", "cleanup")
+                (self.repo / "fix.txt").unlink()
+
+    def test_fresh_pass_reviews_the_fixes_in_a_new_session_that_later_rounds_resume(
+        self,
+    ):
+        prepared = self.prepare()
+        review = Path(prepared["manifest"]).parent
+        state_sid = json.loads(Path(prepared["state"]).read_text())["sid"]
+        self.cli("claude-review", "launch", "--headless")
+        findings = self.root / "findings.txt"
+        findings.write_text("F1: Verify the reader fix.\n")
+        refused = self.cli(
+            "claude-review",
+            "freshpass",
+            "--findings",
+            str(findings),
+            "--headless",
+            check=False,
+        )
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("follows a Claude review's sign-off", refused.stderr.decode())
+        fixed_reader = "fixed\n" * (workflow.FIX_PASS_LINES + 1)
+        (self.repo / "reader.txt").write_text(fixed_reader)
+        self.cli("claude-review", "signoff", "--findings", str(findings), "--headless")
+        self.cli(
+            "claude-review", "freshpass", "--findings", str(findings), "--headless"
+        )
+
+        invocation = json.loads((review / "out/invocation.json").read_text())
+        args = invocation["args"]
+        fix_pass_sid = args[args.index("--session-id") + 1]
+        self.assertNotEqual(fix_pass_sid, state_sid)
+        prompts = SCRIPT.parent.parent / "skills/claude-review/prompts"
+        self.assertTrue(
+            invocation["prompt"].startswith((prompts / "fix-pass.md").read_text())
+        )
+        self.assertTrue(
+            invocation["prompt"].endswith((prompts / "review.md").read_text())
+        )
+        fixpass = review / "fixpass"
+        self.assertEqual((fixpass / "findings.txt").read_text(), findings.read_text())
+        index = json.loads((fixpass / "diff-index.json").read_text())
+        recombined = b"".join(
+            (fixpass / entry["path"]).read_bytes() for entry in index["chunks"]
+        )
+        self.assertEqual(recombined, (fixpass / "diff.patch").read_bytes())
+        self.assertEqual(
+            (fixpass / "diff.patch").read_bytes(),
+            (review / "fixes-1.patch").read_bytes(),
+        )
+        self.assertEqual((review.parent / "reader.txt").read_text(), fixed_reader)
+        collected = json.loads(self.cli("claude-review", "collect").stdout)
+        self.assertEqual(Path(collected["artifacts"][0]["path"]).name, "fixpass.md")
+
+        repeated = self.cli(
+            "claude-review",
+            "freshpass",
+            "--findings",
+            str(findings),
+            "--headless",
+            check=False,
+        )
+        self.assertEqual(repeated.returncode, 1)
+        self.assertIn("one fresh pass", repeated.stderr.decode())
+        question = self.root / "question.txt"
+        question.write_text("Show the trigger for fix-pass F1.")
+        rounds = [
+            ("followup", "--prompt", question),
+            ("signoff", "--findings", findings),
+        ]
+        for action, flag, path in rounds:
+            with self.subTest(action=action):
+                result = json.loads(
+                    self.cli(
+                        "claude-review", action, flag, str(path), "--headless"
+                    ).stdout
+                )
+                args = json.loads((review / "out/invocation.json").read_text())[
+                    "args"
+                ]
+                self.assertEqual(args[args.index("--resume") + 1], fix_pass_sid)
+        self.assertFalse(result["fresh_pass_required"])
+
     def test_moved_primary_head_stops_signoff_before_refreshing_the_review_checkout(
         self,
     ):
