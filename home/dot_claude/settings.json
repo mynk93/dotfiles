@@ -19,6 +19,11 @@
     }
   },
   "effortLevel": "xhigh",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "tui": "default",
   "autoMemoryEnabled": false,
   "skipWorkflowUsageWarning": true,
