@@ -52,7 +52,8 @@
   "autoMode": {
     "allow": [
       "$defaults",
-      "Launching the headless review session of the claude-review skill: `claude --model ... --permission-mode bypassPermissions --tools Bash Read Write Edit --strict-mcp-config --disable-slash-commands ... -p`, run from a `.worktrees/claude-review` worktree of the current repository"
+      "Launching the headless review session of the claude-review skill: `claude --model ... --permission-mode bypassPermissions --tools Bash Read Write Edit --strict-mcp-config --disable-slash-commands ... -p`, run from a `.worktrees/claude-review` worktree of the current repository",
+      "Launching the headless review session of the codex-review skill: `codex exec ... --model ... -c agents.enabled=false --dangerously-bypass-approvals-and-sandbox -o .review/out/... -`, run from a `.worktrees/codex-review` worktree of the current repository"
     ]
   }
 }
