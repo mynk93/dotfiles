@@ -12,7 +12,7 @@
       "Bash(git *push *-f *)",
       "Bash(git *push *-f)",
       "Bash(git *push * +*)",
-      "Bash(git *push * :*)",
+      "Bash(git *push * :**)",
       "Bash(git *push *--delete*)",
       "Bash(git *push * -d *)",
       "Bash(git *push *--mirror*)"
