@@ -20,6 +20,27 @@
   answer, or make a judgment call I did not ask for, list what you assumed
   right after the opening conclusion so I can correct it in one reply.
 
+## Scope
+
+- **SC-1** The diff is my request plus whatever the request would otherwise
+  break: callers, existing tests, a doc sentence that is now false. Anything
+  more (a refactor, a new test file or doc section, a guard, fallback, retry,
+  setting or switch) goes in the reply as a one-line suggestion, and I decide.
+- **SC-2** A design we agreed on is the whole design. Build exactly that, not
+  a safer or more general version of it.
+
+## Evidence
+
+- **EV-1** State as fact only what you read or ran, and check the source that
+  decides the point. A matching name is not evidence: which secret, host or
+  setting a deployed service uses is in its deploy config, often in another
+  repo. If you did not check, say "not checked" next to the claim.
+- **EV-2** Before you call code unused or safe to delete, search for every
+  user of it, including tests, scripts and tooling, and name them in the reply.
+- **EV-3** Before you tell me something cannot be done, or ask me for it, try
+  the direct route: the exact command, a CLI that is already logged in, a
+  linked machine.
+
 ## Writing
 
 The default for all prose you write for me or on my behalf: replies, reports,
@@ -35,7 +56,9 @@ Structure:
 - **CW-1** Answer first. The first sentence states the conclusion or
   recommendation, so the reader can stop the moment they are convinced. Add
   framing (situation, complication, question) only when the answer would not
-  make sense without it.
+  make sense without it. When finished work does not do its job yet, the
+  opening says so and names each thing still missing, above all a step in an
+  outside service that nobody has confirmed.
 - **CW-2** Support sits under the answer as a pyramid: each point answers the
   "so what?" raised by the point above it, and the points in a group neither
   overlap nor leave gaps. Cut or move anything that fails the test.
@@ -60,8 +83,18 @@ Line:
 - **CW-8** Define examples by purpose. An example in a doc states what it is
   meant to show and uses real data that exercises it.
 
+- **CW-9** I read only the reply, and I have forgotten every code. The first
+  time you use an issue number, an ID, a list entry or a name you made up, say
+  in a few words what it is. When you ask me to decide something, say what it
+  is, what the options are, and what happens with each.
+- **CW-10** Rough words from me are notes on an idea, not the text. Work out
+  what the idea adds for the reader, such as why it matters or what is at
+  stake, and write that in your own words.
+
 Before sending, check that the first sentence answers the question I actually
-have and that nothing remains that could be cut without losing meaning.
+have and that nothing remains that could be cut without losing meaning. Then go
+through the reply code by code: every ID, issue number and coined name has its
+meaning in words beside it, in side lists and assumptions too.
 
 ## Git
 
@@ -109,6 +142,10 @@ Follow Conventional Commits 1.0.0, with these specifics:
   about, the choices made, and the trade-offs.
 - **GH-10** Open new PRs as drafts. I decide when to mark one ready for review.
 
+- **GH-11** "Review loop" on a PR means three skills in this order, whatever
+  the size of the change: `pr-sanity`, `claude-review`, `codex-review`. Post
+  the triaged findings of each as a PR comment. Fixes wait for my approval.
+
 ### Git worktrees
 
 - **WT-1** Keep worktrees in-repo under a gitignored `.worktrees/`
@@ -151,6 +188,8 @@ conversation.
   IDs, replies to review feedback. That history goes in the commit message and
   the PR. Test each comment against the reader above: if they need it to
   understand the code, keep it as a present-tense fact; otherwise delete it.
+  A comment never explains what is absent: when you remove a key, a branch or
+  a call, leave nothing in its place.
 - **CC-4** Keep comments true. When your change makes a nearby comment wrong,
   fix or delete it in the same change.
 - **CC-5** Before every commit, read each comment and docstring line the
