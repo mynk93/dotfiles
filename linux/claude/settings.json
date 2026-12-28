@@ -8,7 +8,7 @@
       "Bash(git -C * push *)",
       "Bash(claude --model * --permission-mode bypassPermissions --tools Bash Read Write Edit --strict-mcp-config --disable-slash-commands *)"
     ],
-    "deny": [
+    "ask": [
       "Bash(git *push *--force*)",
       "Bash(git *push *-f *)",
       "Bash(git *push *-f)",
@@ -16,9 +16,7 @@
       "Bash(git *push * :**)",
       "Bash(git *push *--delete*)",
       "Bash(git *push * -d *)",
-      "Bash(git *push *--mirror*)"
-    ],
-    "ask": [
+      "Bash(git *push *--mirror*)",
       "Bash(git *push * main)",
       "Bash(git *push * main *)",
       "Bash(git *push *:main)",
@@ -46,6 +44,7 @@
   "preferredNotifChannel": "terminal_bell",
   "switchModelsOnFlag": false,
   "autoContinueAtUsageLimit": false,
+  "deniedMcpServers": [{ "serverName": "claude.ai Databricks" }],
   "env": {
     "CLAUDE_CODE_SHELL": "/bin/bash",
     "BASH_ENV": "$HOME/.config/bash/bashenv"
