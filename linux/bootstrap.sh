@@ -145,8 +145,19 @@ if [[ "$DO_CLAUDE" == 1 ]]; then
         cp ~/.claude/settings.json ~/.claude/settings.json.bak
         echo "    backed up existing settings.json -> settings.json.bak"
     fi
-    cp "$REPO/linux/claude/settings.json" ~/.claude/settings.json
-    python3 -c 'import json,sys;json.load(open(sys.argv[1]))' ~/.claude/settings.json
+    # Plugin names can be private and this repo is public, so the machine's own stay.
+    python3 - "$REPO/linux/claude/settings.json" ~/.claude/settings.json <<'PY'
+import json, os, sys
+source, live = sys.argv[1:3]
+settings = json.load(open(source))
+if os.path.exists(live):
+    current = json.load(open(live))
+    for key in ("enabledPlugins", "extraKnownMarketplaces"):
+        if key in current:
+            settings[key] = current[key]
+text = json.dumps(settings, indent=2) + "\n"
+open(live, "w").write(text)
+PY
     echo "    settings.json installed and parsed clean"
 
     cp "$REPO/home/dot_vimrc" ~/.vimrc
