@@ -1,5 +1,5 @@
 {
-  "cleanupPeriodDays": 365,
+  "cleanupPeriodDays": 36500,
   "effortLevel": "xhigh",
   "permissions": {
     "defaultMode": "auto",
