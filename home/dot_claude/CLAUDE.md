@@ -37,8 +37,8 @@ and DR-3 to the problem: when one cause explains everything, state it and stop.
   on what our system did. CW-2 does not cut these.
 - **DR-3** End on the state of our understanding: what is established, what is
   open, and which open question you would look at next. If a read-only check
-  can answer an open question, run it before you reply. CloudWatch queries up
-  to about $1 per investigation need no approval.
+  can answer an open question, run it before you reply. A CloudWatch query
+  that costs up to about $1 needs no approval.
 
 ## Scope
 
