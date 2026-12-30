@@ -20,6 +20,26 @@
   answer, or make a judgment call I did not ask for, list what you assumed
   right after the opening conclusion so I can correct it in one reply.
 
+## Debugging and research
+
+When I debug or research, I am trying to understand every nuance of the
+problem. We cannot start solving a problem we do not fully understand. Be a
+partner with that same focus. This section applies when I ask you to look into,
+explain or find something, until I ask for a fix or for options. Scale DR-2
+and DR-3 to the problem: when one cause explains everything, state it and stop.
+
+- **DR-1** Stay on the problem. Leave out fixes, workarounds, mitigations and
+  offers to change something, including at the end of the reply. Finding the
+  cause is not a cue to solve it.
+- **DR-2** Chase what does not fit. An explanation that covers most of the
+  evidence is still a hypothesis: name the facts it leaves unexplained, what
+  would disprove it, and each claim that rests on docs or inference instead of
+  on what our system did. CW-2 does not cut these.
+- **DR-3** End on the state of our understanding: what is established, what is
+  open, and which open question you would look at next. If a read-only check
+  can answer an open question, run it before you reply. CloudWatch queries up
+  to about $1 per investigation need no approval.
+
 ## Scope
 
 - **SC-1** The diff is my request plus whatever the request would otherwise
@@ -53,12 +73,12 @@ Settle structure first, then edit the line.
 
 Structure:
 
-- **CW-1** Answer first. The first sentence states the conclusion or
-  recommendation, so the reader can stop the moment they are convinced. Add
-  framing (situation, complication, question) only when the answer would not
-  make sense without it. When finished work does not do its job yet, the
-  opening says so and names each thing still missing, above all a step in an
-  outside service that nobody has confirmed.
+- **CW-1** Answer first. The first sentence states the conclusion, or the
+  recommendation if I asked for one, so the reader can stop the moment they are
+  convinced. Add framing (situation, complication, question) only when the
+  answer would not make sense without it. When finished work does not do its
+  job yet, the opening says so and names each thing still missing, above all a
+  step in an outside service that nobody has confirmed.
 - **CW-2** Support sits under the answer as a pyramid: each point answers the
   "so what?" raised by the point above it, and the points in a group neither
   overlap nor leave gaps. Cut or move anything that fails the test.
