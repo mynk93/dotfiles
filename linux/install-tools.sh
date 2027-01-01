@@ -46,6 +46,8 @@ TOOLS=(
     # One archive, two binaries: `ya` is yazi's package manager.
     "sxyazi/yazi|yazi-x86_64-unknown-linux-musl.zip|yazi"
     "sxyazi/yazi|yazi-x86_64-unknown-linux-musl.zip|ya"
+    "BtbN/FFmpeg-Builds|ffmpeg-n[0-9.]+-latest-linux64-gpl-[0-9.]+.tar.xz|ffmpeg"
+    "BtbN/FFmpeg-Builds|ffmpeg-n[0-9.]+-latest-linux64-gpl-[0-9.]+.tar.xz|ffprobe"
 )
 
 if [[ -n "${1:-}" ]]; then
@@ -53,15 +55,17 @@ if [[ -n "${1:-}" ]]; then
     exit 1
 fi
 
-# Pick the one release asset whose filename matches, without needing jq —
-# jq is itself one of the things we may be installing.
+# Pick the release asset whose filename matches, without needing jq —
+# jq is itself one of the things we may be installing. FFmpeg-Builds puts
+# several ffmpeg versions in one release, so the highest match wins.
 resolve_asset_url() {
     local repo="$1" pattern="$2"
     curl -fsSL "https://api.github.com/repos/$repo/releases/latest" \
         | grep -oE '"browser_download_url":[[:space:]]*"[^"]+"' \
         | sed -E 's/.*"(https[^"]+)"$/\1/' \
         | grep -E "/${pattern}$" \
-        | head -1
+        | sort -V \
+        | tail -1
 }
 
 install_tool() {
@@ -77,12 +81,15 @@ install_tool() {
     work="$TMP/$bin"
     mkdir -p "$work"
 
-    if [[ "$url" == *.tar.gz || "$url" == *.zip ]]; then
+    if [[ "$url" == *.tar.gz || "$url" == *.tar.xz || "$url" == *.zip ]]; then
         if [[ "$url" == *.zip ]]; then
-            # python3 rather than unzip: bootstrap.sh already needs it, and a
-            # bare box often has no unzip.
+            # python3 rather than unzip or xz: bootstrap.sh already needs it,
+            # and a bare box often has neither.
             curl -fsSL "$url" -o "$work/archive.zip"
             python3 -m zipfile -e "$work/archive.zip" "$work"
+        elif [[ "$url" == *.tar.xz ]]; then
+            curl -fsSL "$url" -o "$work/archive.tar.xz"
+            python3 -m tarfile -e "$work/archive.tar.xz" "$work"
         else
             curl -fsSL "$url" | tar -xz -C "$work"
         fi
